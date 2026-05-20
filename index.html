@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CipherGuard — Password Security Suite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#05080f;--bg2:#090d18;--bg3:#0d1220;--panel:#0f1525;--panel2:#131929;
+    --border:#1e2d4a;--border2:#243560;
+    --cyan:#00e5ff;--cyan2:#00b8d4;--cyan3:#007ea6;
+    --green:#00ff9d;--green2:#00c97a;
+    --amber:#ffb300;--red:#ff3d71;--purple:#b388ff;
+    --text:#e8f0fe;--text2:#8fa3c8;--text3:#4a6080;
+    --font-mono:'JetBrains Mono',monospace;
+    --font-display:'Syne',sans-serif;
+    --glow-cyan:0 0 20px rgba(0,229,255,0.3);
+    --glow-green:0 0 20px rgba(0,255,157,0.3);
+  }
+  body{background:var(--bg);color:var(--text);font-family:var(--font-mono);min-height:100vh;overflow-x:hidden}
+  
+  /* Canvas bg */
+  #bg-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;opacity:0.4;pointer-events:none}
+  
+  .app{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+  
+  /* Header */
+  .header{text-align:center;padding:40px 0 32px;position:relative}
+  .header-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.2);border-radius:20px;padding:6px 16px;font-size:11px;color:var(--cyan);letter-spacing:2px;text-transform:uppercase;margin-bottom:20px}
+  .header-badge-dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+  h1{font-family:var(--font-display);font-size:clamp(28px,5vw,52px);font-weight:800;line-height:1.1;letter-spacing:-1px}
+  h1 .accent{color:var(--cyan);text-shadow:0 0 30px rgba(0,229,255,0.5)}
+  .header-sub{color:var(--text2);font-size:13px;margin-top:12px;letter-spacing:1px}
+
+  /* Grid layout */
+  .main-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:700px){.main-grid{grid-template-columns:1fr}}
+  .full-width{grid-column:1/-1}
+
+  /* Panel base */
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:border-color 0.3s}
+  .panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:0.3}
+  .panel:hover{border-color:var(--border2)}
+  .panel-title{font-family:var(--font-display);font-size:12px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--cyan);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .panel-title-icon{width:6px;height:6px;background:var(--cyan);border-radius:50%;box-shadow:0 0 8px var(--cyan)}
+
+  /* Input */
+  .pw-input-wrap{position:relative;margin-bottom:12px}
+  .pw-input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px 50px 14px 16px;font-family:var(--font-mono);font-size:15px;color:var(--text);outline:none;transition:all 0.3s;letter-spacing:2px}
+  .pw-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,0.1)}
+  .pw-input::placeholder{letter-spacing:1px;color:var(--text3)}
+  .pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text2);font-size:16px;padding:4px;transition:color 0.2s}
+  .pw-toggle:hover{color:var(--cyan)}
+
+  /* Strength meter */
+  .strength-bar-wrap{margin:12px 0 8px}
+  .strength-bar-track{height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+  .strength-bar-fill{height:100%;border-radius:2px;transition:width 0.6s cubic-bezier(0.4,0,0.2,1),background 0.4s}
+  .strength-label-row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+  .strength-label{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+
+  /* Score grid */
+  .score-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}
+  .score-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center}
+  .score-card-val{font-family:var(--font-display);font-size:20px;font-weight:700;line-height:1}
+  .score-card-lbl{font-size:10px;color:var(--text2);letter-spacing:1px;margin-top:4px;text-transform:uppercase}
+
+  /* Checks grid */
+  .checks-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+  .check-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);padding:6px 10px;background:var(--bg2);border-radius:6px;border:1px solid var(--border)}
+  .check-dot{width:6px;height:6px;min-width:6px;border-radius:50%;transition:all 0.3s}
+  .check-dot.pass{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .check-dot.fail{background:var(--text3)}
+  .check-dot.warn{background:var(--amber);box-shadow:0 0 6px var(--amber)}
+
+  /* Breach section */
+  .breach-status{border-radius:8px;padding:14px 16px;margin:12px 0;border:1px solid;font-size:13px;display:flex;align-items:flex-start;gap:12px;transition:all 0.4s}
+  .breach-icon{font-size:20px;flex-shrink:0;margin-top:1px}
+  .breach-safe{background:rgba(0,255,157,0.06);border-color:rgba(0,255,157,0.25);color:#5fffc2}
+  .breach-pwned{background:rgba(255,61,113,0.08);border-color:rgba(255,61,113,0.3);color:#ff8fab}
+  .breach-checking{background:rgba(0,229,255,0.06);border-color:rgba(0,229,255,0.2);color:var(--cyan)}
+  .breach-idle{background:var(--bg2);border-color:var(--border);color:var(--text2)}
+  .breach-count{font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--red);display:block;margin-top:2px}
+
+  /* Suggestions */
+  .suggestions{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .suggestion-item{display:flex;align-items:flex-start;gap:10px;font-size:12px;color:var(--text2);padding:8px 12px;background:var(--bg2);border-radius:6px;border-left:2px solid var(--amber);line-height:1.5}
+  .suggestion-arrow{color:var(--amber);font-style:normal;flex-shrink:0;margin-top:1px}
+
+  /* Generator */
+  .gen-output{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .gen-password{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;font-family:var(--font-mono);font-size:14px;color:var(--cyan);letter-spacing:2px;word-break:break-all;min-height:48px;cursor:pointer;transition:border-color 0.2s}
+  .gen-password:hover{border-color:var(--cyan)}
+  .btn{background:transparent;border:1px solid var(--border);border-radius:8px;padding:10px 16px;font-family:var(--font-mono);font-size:12px;color:var(--text);cursor:pointer;transition:all 0.2s;letter-spacing:1px;white-space:nowrap}
+  .btn:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.06)}
+  .btn.primary{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.08)}
+  .btn.primary:hover{background:rgba(0,229,255,0.15)}
+  .btn-copied{border-color:var(--green)!important;color:var(--green)!important;background:rgba(0,255,157,0.08)!important}
+  .slider-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .slider-row label{font-size:12px;color:var(--text2);min-width:60px;letter-spacing:1px}
+  .slider-row input[type=range]{flex:1;accent-color:var(--cyan);cursor:pointer}
+  .slider-val{font-size:13px;font-weight:700;color:var(--cyan);min-width:28px;text-align:right}
+  .toggle-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .toggle-chip{padding:6px 12px;border-radius:20px;border:1px solid var(--border);font-size:11px;cursor:pointer;transition:all 0.2s;letter-spacing:1px}
+  .toggle-chip.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.1)}
+  .passphrase-output{margin-top:8px;padding:12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--purple);letter-spacing:1px;line-height:1.6;min-height:44px;word-break:break-all}
+
+  /* Chart */
+  .chart-wrap{position:relative;height:180px;margin:12px 0}
+
+  /* Tips */
+  .tips-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  @media(max-width:500px){.tips-grid{grid-template-columns:1fr}}
+  .tip-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12px;line-height:1.6}
+  .tip-card-icon{font-size:18px;margin-bottom:6px}
+  .tip-card-title{font-weight:700;color:var(--text);font-size:12px;margin-bottom:4px;letter-spacing:1px}
+  .tip-card-body{color:var(--text2)}
+
+  /* Toast */
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--panel2);border:1px solid var(--green);color:var(--green);padding:12px 20px;border-radius:8px;font-size:13px;z-index:1000;transform:translateY(80px);opacity:0;transition:all 0.4s cubic-bezier(0.4,0,0.2,1);pointer-events:none}
+  .toast.show{transform:translateY(0);opacity:1}
+
+  /* Footer */
+  footer{text-align:center;padding:32px 0 0;color:var(--text3);font-size:11px;letter-spacing:2px}
+
+  /* Animations */
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .panel{animation:fadeIn 0.5s ease both}
+  .panel:nth-child(1){animation-delay:0.05s}
+  .panel:nth-child(2){animation-delay:0.1s}
+  .panel:nth-child(3){animation-delay:0.15s}
+  .panel:nth-child(4){animation-delay:0.2s}
+  .panel:nth-child(5){animation-delay:0.25s}
+
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(0,229,255,0.2);border-top-color:var(--cyan);border-radius:50%;animation:spin 0.8s linear infinite;vertical-align:middle;margin-right:6px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .entropy-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--red),var(--amber),var(--green));transition:clip-path 0.6s cubic-bezier(0.4,0,0.2,1)}
+  .entropy-track{height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+
+  .section-divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:4px 0 16px}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-badge">
+      <div class="header-badge-dot"></div>
+      Security Suite v2.4.1
+    </div>
+    <h1>CIPHER<span class="accent">GUARD</span></h1>
+    <p class="header-sub">Real-time password analysis · Breach detection · Entropy scoring</p>
+  </div>
+
+  <!-- Row 1: Analyzer + Breach -->
+  <div class="main-grid">
+    <!-- Strength Analyzer -->
+    <div class="panel">
+      <div class="panel-title"><div class="panel-title-icon"></div>Strength Analyzer</div>
+      <div class="pw-input-wrap">
+        <input class="pw-input" id="pw-input" type="password" placeholder="Enter password to analyze..." autocomplete="off" spellcheck="false">
+        <button class="pw-toggle" id="pw-toggle" title="Toggle visibility">👁</button>
+      </div>
+      <div class="strength-bar-wrap">
+        <div class="strength-bar-track"><div class="strength-bar-fill" id="strength-bar" style="width:0%;background:#4a6080"></div></div>
+        <div class="strength-label-row">
+          <span class="strength-label" id="strength-label" style="color:var(--text3)">— awaiting input</span>
+          <span style="font-size:11px;color:var(--text2)" id="pw-length">0 chars</span>
+        </div>
+      </div>
+      <div class="score-grid">
+        <div class="score-card"><div class="score-card-val" id="score-entropy" style="color:var(--text3)">0</div><div class="score-card-lbl">Entropy bits</div></div>
+        <div class="score-card"><div class="score-card-val" id="score-crack" style="color:var(--text3)">—</div><div class="score-card-lbl">Crack time</div></div>
+        <div class="score-card"><div class="score-card-val" id="score-rating" style="color:var(--text3)">—</div><div class="score-card-lbl">Rating</div></div>
+      </div>
+      <div class="checks-grid" id="checks-grid">
+        <div class="check-item"><div class="check-dot fail" id="c-len"></div>8+ chars</div>
+        <div class="check-item"><div class="check-dot fail" id="c-upper"></div>Uppercase</div>
+        <div class="check-item"><div class="check-dot fail" id="c-lower"></div>Lowercase</div>
+        <div class="check-item"><div class="check-dot fail" id="c-num"></div>Numbers</div>
+        <div class="check-item"><div class="check-dot fail" id="c-sym"></div>Symbols</div>
+        <div class="check-item"><div class="check-dot fail" id="c-noseq"></div>No sequences</div>
+        <div class="check-item"><div class="check-dot fail" id="c-norep"></div>No repeats</div>
+        <div class="check-item"><div class="check-dot fail" id="c-long"></div>16+ chars</div>
+      </div>
+    </div>
+
+    <!-- Breach + Suggestions -->
+    <div class="panel">
+      <div class="panel-title"><div class="panel-title-icon"></div>Breach Detection</div>
+      <div class="breach-status breach-idle" id="breach-status">
+        <span class="breach-icon">🔐</span>
+        <div>
+          <strong style="display:block;margin-bottom:2px">HIBP k-Anonymity Check</strong>
+          <span style="font-size:11px">Type a password to check against 13 billion breached accounts. Your password is never sent — only a 5-char SHA-1 prefix.</span>
+        </div>
+      </div>
+
+      <div class="section-divider"></div>
+      <div class="panel-title" style="margin-bottom:8px"><div class="panel-title-icon" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></div>Suggestions</div>
+      <ul class="suggestions" id="suggestions-list">
+        <li class="suggestion-item"><em class="suggestion-arrow">→</em><span>Enter a password above to receive security recommendations</span></li>
+      </ul>
+
+      <div class="section-divider" style="margin-top:12px"></div>
+      <div class="panel-title" style="margin-bottom:8px"><div class="panel-title-icon" style="background:var(--red);box-shadow:0 0 8px var(--red)"></div>Common Password Check</div>
+      <div id="common-check" style="font-size:12px;color:var(--text2);padding:8px 12px;background:var(--bg2);border-radius:6px;border:1px solid var(--border)">Awaiting input…</div>
+    </div>
+  </div>
+
+  <!-- Row 2: Generator + Analytics -->
+  <div class="main-grid">
+    <!-- Generator -->
+    <div class="panel">
+      <div class="panel-title"><div class="panel-title-icon" style="background:var(--purple);box-shadow:0 0 8px var(--purple)"></div>Password Generator</div>
+      <div class="gen-output">
+        <div class="gen-password" id="gen-display" onclick="copyGenerated()" title="Click to copy">Click Generate ↓</div>
+      </div>
+      <div class="slider-row">
+        <label>Length</label>
+        <input type="range" id="gen-length" min="8" max="64" value="20" oninput="updateLenLabel()">
+        <span class="slider-val" id="gen-len-label">20</span>
+      </div>
+      <div class="toggle-row" id="gen-toggles">
+        <div class="toggle-chip active" data-key="upper" onclick="toggleChip(this)">A–Z Uppercase</div>
+        <div class="toggle-chip active" data-key="lower" onclick="toggleChip(this)">a–z Lowercase</div>
+        <div class="toggle-chip active" data-key="nums" onclick="toggleChip(this)">0–9 Numbers</div>
+        <div class="toggle-chip active" data-key="syms" onclick="toggleChip(this)">!@# Symbols</div>
+        <div class="toggle-chip" data-key="noambig" onclick="toggleChip(this)">No Ambiguous</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button class="btn primary" onclick="generatePassword()" style="flex:1">⚡ Generate</button>
+        <button class="btn" id="copy-btn" onclick="copyGenerated()">Copy</button>
+      </div>
+      <div class="section-divider"></div>
+      <div class="panel-title" style="margin-top:4px;margin-bottom:8px"><div class="panel-title-icon" style="background:var(--purple);box-shadow:0 0 8px var(--purple)"></div>Passphrase Mode</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn primary" onclick="generatePassphrase()" style="flex:1">🎲 Generate Passphrase</button>
+        <button class="btn" onclick="copyPassphrase()">Copy</button>
+      </div>
+      <div class="passphrase-output" id="passphrase-out">Click to generate a memorable passphrase…</div>
+    </div>
+
+    <!-- Analytics -->
+    <div class="panel">
+      <div class="panel-title"><div class="panel-title-icon" style="background:var(--green);box-shadow:0 0 8px var(--green)"></div>Analytics</div>
+      <div style="font-size:11px;color:var(--text2);letter-spacing:1px;margin-bottom:6px">CHARACTER DISTRIBUTION</div>
+      <div class="chart-wrap"><canvas id="dist-chart"></canvas></div>
+      <div class="section-divider" style="margin:8px 0 12px"></div>
+      <div style="font-size:11px;color:var(--text2);letter-spacing:1px;margin-bottom:6px">ENTROPY METER</div>
+      <div class="entropy-track"><div class="entropy-fill" id="entropy-fill" style="width:0%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px;margin-bottom:12px"><span>0</span><span>25</span><span>50</span><span>75</span><span>100+</span></div>
+      <div style="font-size:11px;color:var(--text2);letter-spacing:1px;margin-bottom:6px">RISK BREAKDOWN</div>
+      <div id="risk-bars"></div>
+    </div>
+  </div>
+
+  <!-- Row 3: Tips -->
+  <div class="panel full-width" style="margin-bottom:16px">
+    <div class="panel-title"><div class="panel-title-icon" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></div>Security Intelligence</div>
+    <div class="tips-grid">
+      <div class="tip-card"><div class="tip-card-icon">🔑</div><div class="tip-card-title">USE A PASSWORD MANAGER</div><div class="tip-card-body">Store unique passwords for every account. Never reuse credentials. LastPass, Bitwarden, and 1Password offer strong options.</div></div>
+      <div class="tip-card"><div class="tip-card-icon">📱</div><div class="tip-card-title">ENABLE MFA EVERYWHERE</div><div class="tip-card-body">Multi-factor authentication blocks 99.9% of automated attacks. Use authenticator apps (TOTP) over SMS when possible.</div></div>
+      <div class="tip-card"><div class="tip-card-icon">🎯</div><div class="tip-card-title">BEWARE PHISHING</div><div class="tip-card-body">Social engineering bypasses even strong passwords. Verify URLs, never click email links, and use hardware keys for critical accounts.</div></div>
+      <div class="tip-card"><div class="tip-card-icon">🔄</div><div class="tip-card-title">ROTATE AFTER BREACHES</div><div class="tip-card-body">Check HIBP regularly. If a site you use is breached, change your password immediately — even if it was unique.</div></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>CIPHERGUARD © 2025 · No passwords are stored or transmitted · Client-side SHA-1 · OWASP compliant</p>
+    <p style="margin-top:6px">Press <kbd style="background:var(--bg3);border:1px solid var(--border);padding:2px 6px;border-radius:4px;font-size:10px">Ctrl+G</kbd> to generate · <kbd style="background:var(--bg3);border:1px solid var(--border);padding:2px 6px;border-radius:4px;font-size:10px">Ctrl+Enter</kbd> to check breach</kbd></p>
+  </footer>
+</div>
+
+<div class="toast" id="toast">✓ Copied to clipboard</div>
+
+<script>
+// ===================== ANIMATED BACKGROUND =====================
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+resizeCanvas();
+window.addEventListener('resize',resizeCanvas);
+for(let i=0;i<60;i++){
+  particles.push({
+    x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight,
+    vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3,
+    size:Math.random()*2+0.5,
+    color:Math.random()>0.6?'#00e5ff':Math.random()>0.5?'#00ff9d':'#b388ff',
+    alpha:Math.random()*0.6+0.1
+  });
+}
+function animateParticles(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>canvas.width)p.vx*=-1;
+    if(p.y<0||p.y>canvas.height)p.vy*=-1;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+    ctx.fillStyle=p.color;ctx.globalAlpha=p.alpha;ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+// ===================== COMMON PASSWORDS (top 200) =====================
+const COMMON = new Set([
+  'password','123456','password123','admin','letmein','qwerty','abc123','monkey','1234567','12345678',
+  '123456789','1234567890','password1','iloveyou','sunshine','princess','dragon','football','welcome',
+  'shadow','master','666666','qwerty123','1q2w3e4r','superman','michael','jessica','baseball','whatever',
+  'batman','trustno1','login','hello','charlie','donald','pepper','zaq1zaq1','passw0rd','qwertyuiop',
+  'hunter2','ginger','thomas','joshua','killer','george','tigger','1234','123123','test','pass',
+  'admin123','root','toor','alpine','raspberry','changeme','secret','qwerty1','112233','696969',
+  'harley','ranger','iwantu','thunder','robert','merlin','soccer','hockey','wizard','william',
+  'cookie','cheese','computer','martin','jordan','toyota','pokemon','freedom','andrew','steven',
+  'dallas','corvette','yankees','summer','taylor','hello123','maggie','starwars','silver','ranger',
+  'matrix','maverick','phoenix','mustang','thunder','yankee','samurai','ferrari','aaaaaa','000000',
+  'passpass','password2','pass1234','p@ssword','p@ssw0rd','admin@123','hello@123','test1234',
+  'welcome1','qwerty!','abcdef','abcd1234','monkey1','baseball1','shadow1','master1','dragon1','football1'
+]);
+
+// ===================== SHA-1 IMPLEMENTATION =====================
+async function sha1(str){
+  const buf=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+
+// ===================== ENTROPY CALCULATION =====================
+function calcEntropy(pw){
+  let pool=0;
+  if(/[a-z]/.test(pw))pool+=26;
+  if(/[A-Z]/.test(pw))pool+=26;
+  if(/[0-9]/.test(pw))pool+=10;
+  if(/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?\/~`'"\\]/.test(pw))pool+=32;
+  if(pool===0)return 0;
+  return Math.round(pw.length*Math.log2(pool));
+}
+
+function estimateCrackTime(entropy){
+  const guessesPerSec=1e12;
+  const guesses=Math.pow(2,entropy);
+  const sec=guesses/guessesPerSec;
+  if(sec<1)return '<1 sec';
+  if(sec<60)return Math.round(sec)+' secs';
+  if(sec<3600)return Math.round(sec/60)+' mins';
+  if(sec<86400)return Math.round(sec/3600)+' hrs';
+  if(sec<2592000)return Math.round(sec/86400)+' days';
+  if(sec<31536000)return Math.round(sec/2592000)+' months';
+  if(sec<3153600000)return Math.round(sec/31536000)+' years';
+  if(sec<3.154e13)return Math.round(sec/3153600000)+'k years';
+  return 'Heat death';
+}
+
+// ===================== STRENGTH ANALYSIS =====================
+function analyzePassword(pw){
+  const hasUpper=/[A-Z]/.test(pw);
+  const hasLower=/[a-z]/.test(pw);
+  const hasNum=/[0-9]/.test(pw);
+  const hasSym=/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?\/~`'"\\]/.test(pw);
+  const len=pw.length;
+  
+  // sequence check
+  let hasSeq=false;
+  const seqs=['abcdefghijklmnopqrstuvwxyz','qwertyuiop','asdfghjkl','zxcvbnm','0123456789'];
+  for(const s of seqs){
+    for(let i=0;i<s.length-2;i++){
+      const chunk=s.slice(i,i+3);
+      if(pw.toLowerCase().includes(chunk)||pw.toLowerCase().includes(chunk.split('').reverse().join(''))){hasSeq=true;break;}
+    }
+    if(hasSeq)break;
+  }
+  
+  // repeat check
+  const hasRep=/(.)\1{2,}/.test(pw)||/(..)\1{2,}/.test(pw);
+  
+  const entropy=calcEntropy(pw);
+  
+  // Score 0-100
+  let score=0;
+  score+=Math.min(len*2,30);
+  if(hasUpper)score+=10;
+  if(hasLower)score+=10;
+  if(hasNum)score+=15;
+  if(hasSym)score+=20;
+  if(!hasSeq)score+=8;
+  if(!hasRep)score+=7;
+  if(len>=16)score+=10;
+  if(len>=20)score+=5;
+  score=Math.min(score,100);
+  if(COMMON.has(pw.toLowerCase()))score=Math.min(score,15);
+  
+  return{hasUpper,hasLower,hasNum,hasSym,hasSeq,hasRep,entropy,score,len};
+}
+
+// ===================== SUGGESTIONS ENGINE =====================
+function getSuggestions(pw,analysis){
+  const s=[];
+  if(analysis.len<12)s.push('Increase length to at least 12 characters — longer passwords are exponentially harder to crack');
+  if(!analysis.hasUpper)s.push('Add uppercase letters (A–Z) to expand the character pool');
+  if(!analysis.hasLower)s.push('Mix in lowercase letters for better complexity');
+  if(!analysis.hasNum)s.push('Include numbers (0–9) to significantly boost entropy');
+  if(!analysis.hasSym)s.push('Add special characters (!@#$%) — they multiply crack time by thousands');
+  if(analysis.hasSeq)s.push('Avoid keyboard sequences like "qwerty", "123456" or "abcdef"');
+  if(analysis.hasRep)s.push('Remove repeated characters or patterns like "aaa" or "abab"');
+  if(COMMON.has(pw.toLowerCase()))s.push('⚠ This is one of the most common passwords — change it immediately');
+  if(analysis.len>=12&&analysis.len<16)s.push('Consider using 16+ characters for maximum protection');
+  if(analysis.entropy<50)s.push('Consider a passphrase: "correct-horse-battery-staple" is both memorable and strong');
+  return s.slice(0,5);
+}
+
+// ===================== BREACH CHECK (HIBP k-Anonymity) =====================
+let breachTimer=null;
+let lastChecked='';
+
+async function checkBreach(pw){
+  if(!pw||pw===lastChecked)return;
+  lastChecked=pw;
+  const statusEl=document.getElementById('breach-status');
+  statusEl.className='breach-status breach-checking';
+  statusEl.innerHTML=`<span class="breach-icon"><span class="spinner"></span></span><div><strong style="display:block">Checking HIBP database…</strong><span style="font-size:11px">SHA-1 hashing locally, sending only first 5 chars</span></div>`;
+  
+  try{
+    const hash=await sha1(pw);
+    const prefix=hash.slice(0,5);
+    const suffix=hash.slice(5);
+    const resp=await fetch(`https://api.pwnedpasswords.com/range/${prefix}`,{
+      headers:{'Add-Padding':'true'},
+      signal:AbortSignal.timeout(6000)
+    });
+    if(!resp.ok)throw new Error('API error');
+    const text=await resp.text();
+    const lines=text.split('\n');
+    let count=0;
+    for(const line of lines){
+      const[h,c]=line.split(':');
+      if(h.trim().toUpperCase()===suffix){count=parseInt(c);break;}
+    }
+    if(count>0){
+      statusEl.className='breach-status breach-pwned';
+      statusEl.innerHTML=`<span class="breach-icon">⚠️</span><div><strong style="display:block;margin-bottom:2px">PASSWORD COMPROMISED</strong><span class="breach-count">${count.toLocaleString()}×</span><span style="font-size:11px">Found in breach databases. Change this password immediately on all sites where you use it.</span></div>`;
+    }else{
+      statusEl.className='breach-status breach-safe';
+      statusEl.innerHTML=`<span class="breach-icon">✅</span><div><strong style="display:block;margin-bottom:2px">NOT FOUND IN BREACHES</strong><span style="font-size:11px">No matches found in 13+ billion compromised passwords. This doesn't guarantee safety — use other metrics too.</span></div>`;
+    }
+  }catch(e){
+    statusEl.className='breach-status breach-idle';
+    if(e.name==='TimeoutError'){
+      statusEl.innerHTML=`<span class="breach-icon">⏱</span><div><strong style="display:block">Request timed out</strong><span style="font-size:11px">HIBP check failed. Check your connection and try again.</span></div>`;
+    }else{
+      statusEl.innerHTML=`<span class="breach-icon">⚡</span><div><strong style="display:block">HIBP check unavailable</strong><span style="font-size:11px">Could not reach the breach database. k-anonymity model: only a 5-char hash prefix is ever sent.</span></div>`;
+    }
+  }
+}
+
+// ===================== UI UPDATER =====================
+let distChart=null;
+function initChart(){
+  const ch=document.getElementById('dist-chart');
+  distChart=new Chart(ch,{
+    type:'bar',
+    data:{labels:['Uppercase','Lowercase','Numbers','Symbols','Other'],
+      datasets:[{data:[0,0,0,0,0],backgroundColor:['#00e5ff','#00ff9d','#b388ff','#ffb300','#4a6080'],borderRadius:4,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.raw+' chars'}}},
+      scales:{x:{ticks:{color:'#4a6080',font:{size:10,family:'JetBrains Mono'}},grid:{display:false},border:{display:false}},
+        y:{ticks:{color:'#4a6080',font:{size:10,family:'JetBrains Mono'},maxTicksLimit:4},grid:{color:'rgba(30,45,74,0.5)'},border:{display:false}}}}
+  });
+}
+
+function updateUI(pw){
+  if(!pw){resetUI();return;}
+  const a=analyzePassword(pw);
+  
+  // Strength bar
+  const bar=document.getElementById('strength-bar');
+  const lbl=document.getElementById('strength-label');
+  bar.style.width=a.score+'%';
+  let color,text;
+  if(a.score<25){color='#ff3d71';text='CRITICAL'}
+  else if(a.score<50){color='#ffb300';text='WEAK'}
+  else if(a.score<70){color='#00b8d4';text='MODERATE'}
+  else if(a.score<90){color='#00ff9d';text='STRONG'}
+  else{color='#b388ff';text='VERY STRONG'}
+  bar.style.background=color;
+  lbl.textContent=text;lbl.style.color=color;
+  document.getElementById('pw-length').textContent=pw.length+' chars';
+  
+  // Scores
+  document.getElementById('score-entropy').textContent=a.entropy;
+  document.getElementById('score-entropy').style.color=a.entropy>70?'#00ff9d':a.entropy>40?'#ffb300':'#ff3d71';
+  document.getElementById('score-crack').textContent=estimateCrackTime(a.entropy);
+  document.getElementById('score-crack').style.color=color;
+  document.getElementById('score-rating').textContent=text;
+  document.getElementById('score-rating').style.color=color;
+  
+  // Checks
+  setCheck('c-len',pw.length>=8);
+  setCheck('c-upper',a.hasUpper);
+  setCheck('c-lower',a.hasLower);
+  setCheck('c-num',a.hasNum);
+  setCheck('c-sym',a.hasSym);
+  setCheck('c-noseq',!a.hasSeq);
+  setCheck('c-norep',!a.hasRep);
+  setCheck('c-long',pw.length>=16);
+  
+  // Common
+  const cc=document.getElementById('common-check');
+  if(COMMON.has(pw.toLowerCase())){
+    cc.style.borderColor='#ff3d71';cc.style.color='#ff8fab';
+    cc.textContent='⚠ COMMON PASSWORD — this exact password appears in top-200 lists. Extremely vulnerable.';
+  }else{
+    cc.style.borderColor='rgba(0,255,157,0.3)';cc.style.color='#5fffc2';
+    cc.textContent='✓ Not detected in common password lists';
+  }
+  
+  // Suggestions
+  const sugs=getSuggestions(pw,a);
+  const sl=document.getElementById('suggestions-list');
+  sl.innerHTML=sugs.length?sugs.map(s=>`<li class="suggestion-item"><em class="suggestion-arrow">→</em><span>${s}</span></li>`).join(''):
+    '<li class="suggestion-item" style="border-left-color:var(--green);color:#5fffc2"><em class="suggestion-arrow" style="color:var(--green)">✓</em><span>Excellent password — no major improvements needed</span></li>';
+  
+  // Entropy fill
+  const pct=Math.min((a.entropy/128)*100,100);
+  document.getElementById('entropy-fill').style.width=pct+'%';
+  
+  // Distribution chart
+  if(distChart){
+    const upper=(pw.match(/[A-Z]/g)||[]).length;
+    const lower=(pw.match(/[a-z]/g)||[]).length;
+    const nums=(pw.match(/[0-9]/g)||[]).length;
+    const syms=(pw.match(/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?\/~`'"\\]/g)||[]).length;
+    const other=pw.length-upper-lower-nums-syms;
+    distChart.data.datasets[0].data=[upper,lower,nums,syms,other];
+    distChart.update('none');
+  }
+  
+  // Risk bars
+  const risks=[
+    {label:'Length',val:Math.min(pw.length/20*100,100),color:'#00e5ff'},
+    {label:'Complexity',val:(([a.hasUpper,a.hasLower,a.hasNum,a.hasSym].filter(Boolean).length)/4)*100,color:'#00ff9d'},
+    {label:'Unpredictability',val:(!a.hasSeq&&!a.hasRep)?100:(!a.hasSeq||!a.hasRep)?50:10,color:'#b388ff'},
+    {label:'Entropy',val:Math.min(a.entropy/128*100,100),color:'#ffb300'},
+  ];
+  document.getElementById('risk-bars').innerHTML=risks.map(r=>`
+    <div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-bottom:3px;letter-spacing:1px">
+        <span>${r.label.toUpperCase()}</span><span style="color:${r.color}">${Math.round(r.val)}%</span>
+      </div>
+      <div style="height:3px;background:var(--bg3);border-radius:2px;overflow:hidden">
+        <div style="height:100%;width:${r.val}%;background:${r.color};border-radius:2px;transition:width 0.6s cubic-bezier(0.4,0,0.2,1)"></div>
+      </div>
+    </div>`).join('');
+}
+
+function setCheck(id,pass){
+  const el=document.getElementById(id);
+  el.className='check-dot '+(pass?'pass':'fail');
+}
+
+function resetUI(){
+  document.getElementById('strength-bar').style.width='0%';
+  document.getElementById('strength-label').textContent='— awaiting input';
+  document.getElementById('strength-label').style.color='var(--text3)';
+  document.getElementById('pw-length').textContent='0 chars';
+  ['score-entropy','score-crack','score-rating'].forEach(id=>{
+    document.getElementById(id).textContent='—';
+    document.getElementById(id).style.color='var(--text3)';
+  });
+  ['c-len','c-upper','c-lower','c-num','c-sym','c-noseq','c-norep','c-long'].forEach(id=>setCheck(id,false));
+  if(distChart){distChart.data.datasets[0].data=[0,0,0,0,0];distChart.update('none');}
+  document.getElementById('entropy-fill').style.width='0%';
+  document.getElementById('risk-bars').innerHTML='';
+  document.getElementById('suggestions-list').innerHTML='<li class="suggestion-item"><em class="suggestion-arrow">→</em><span>Enter a password above to receive security recommendations</span></li>';
+  document.getElementById('common-check').textContent='Awaiting input…';
+  document.getElementById('common-check').style.borderColor='';document.getElementById('common-check').style.color='';
+  document.getElementById('breach-status').className='breach-status breach-idle';
+  document.getElementById('breach-status').innerHTML=`<span class="breach-icon">🔐</span><div><strong style="display:block;margin-bottom:2px">HIBP k-Anonymity Check</strong><span style="font-size:11px">Type a password to check against 13 billion breached accounts.</span></div>`;
+  lastChecked='';
+}
+
+// ===================== INPUT HANDLERS =====================
+const input=document.getElementById('pw-input');
+input.addEventListener('input',()=>{
+  updateUI(input.value);
+  clearTimeout(breachTimer);
+  if(input.value.length>=4){
+    breachTimer=setTimeout(()=>checkBreach(input.value),1200);
+  }
+});
+
+document.getElementById('pw-toggle').addEventListener('click',()=>{
+  const isPass=input.type==='password';
+  input.type=isPass?'text':'password';
+  document.getElementById('pw-toggle').textContent=isPass?'🙈':'👁';
+});
+
+// ===================== GENERATOR =====================
+const genSettings={upper:true,lower:true,nums:true,syms:true,noambig:false};
+
+function toggleChip(el){
+  const k=el.dataset.key;
+  genSettings[k]=!genSettings[k];
+  el.classList.toggle('active');
+}
+function updateLenLabel(){
+  document.getElementById('gen-len-label').textContent=document.getElementById('gen-length').value;
+}
+
+function generatePassword(){
+  const len=parseInt(document.getElementById('gen-length').value);
+  let pool='';
+  const ambig='0O1lI|';
+  let upper='ABCDEFGHIJKLMNOPQRSTUVWXYZ',lower='abcdefghijklmnopqrstuvwxyz',nums='0123456789',syms='!@#$%^&*()-_=+[]{}|;:,.<>?';
+  if(genSettings.noambig){upper=upper.split('').filter(c=>!ambig.includes(c)).join('');lower=lower.split('').filter(c=>!ambig.includes(c)).join('');nums=nums.split('').filter(c=>!ambig.includes(c)).join('');}
+  if(genSettings.upper)pool+=upper;
+  if(genSettings.lower)pool+=lower;
+  if(genSettings.nums)pool+=nums;
+  if(genSettings.syms)pool+=syms;
+  if(!pool)pool=lower+'0123456789';
+  
+  let pw='';
+  const arr=new Uint32Array(len);
+  crypto.getRandomValues(arr);
+  for(let i=0;i<len;i++)pw+=pool[arr[i]%pool.length];
+  
+  // ensure at least one of each selected
+  let chars=pw.split('');
+  const ensure=[];
+  if(genSettings.upper&&upper)ensure.push(upper);
+  if(genSettings.lower&&lower)ensure.push(lower);
+  if(genSettings.nums&&nums)ensure.push(nums);
+  if(genSettings.syms&&syms)ensure.push(syms);
+  ensure.forEach((p,i)=>{
+    const r=new Uint32Array(2);crypto.getRandomValues(r);
+    chars[r[0]%chars.length]=p[r[1]%p.length];
+  });
+  
+  const result=chars.join('');
+  document.getElementById('gen-display').textContent=result;
+  document.getElementById('gen-display').style.color='var(--cyan)';
+}
+
+function copyGenerated(){
+  const pw=document.getElementById('gen-display').textContent;
+  if(pw==='Click Generate ↓')return;
+  navigator.clipboard.writeText(pw).then(()=>{
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='Copied!';btn.className='btn btn-copied';
+    showToast('Password copied to clipboard');
+    setTimeout(()=>{btn.textContent='Copy';btn.className='btn'},2000);
+  });
+}
+
+function copyPassphrase(){
+  const pp=document.getElementById('passphrase-out').textContent;
+  if(pp.includes('Click to generate'))return;
+  navigator.clipboard.writeText(pp).then(()=>showToast('Passphrase copied'));
+}
+
+const WORDS=['correct','horse','battery','staple','cloud','river','table','amber','forge','noble','stone','flame','delta','prime','sigma','lunar','sonic','vivid','blaze','swift','crisp','polar','mossy','ember','trace','vault','nexus','grove','pixel','cedar','prism','flint','shore','crane','quasar','orbit','frost','haven','pulse','raven'];
+
+function generatePassphrase(){
+  const arr=new Uint32Array(4);crypto.getRandomValues(arr);
+  const words=Array.from(arr).map(n=>WORDS[n%WORDS.length]);
+  const sep=['-','.','+','_'][new Uint32Array(1)[0]%4];
+  // add a number
+  const num=new Uint32Array(1);crypto.getRandomValues(num);
+  words.push(String(num[0]%90+10));
+  crypto.getRandomValues(num);
+  const result=words.join(sep);
+  document.getElementById('passphrase-out').textContent=result;
+}
+
+// ===================== TOAST =====================
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent='✓ '+msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ===================== KEYBOARD SHORTCUTS =====================
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='g'){e.preventDefault();generatePassword();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(input.value)checkBreach(input.value);}
+});
+
+// ===================== INIT =====================
+initChart();
+generatePassword();
+</script>
+</body>
+</html>
